@@ -31,7 +31,13 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 
 .fbar{background:var(--card);border:1px solid var(--border);padding:14px 16px;margin-bottom:24px;border-radius:4px;position:sticky;top:0;z-index:50;box-shadow:0 6px 18px rgba(0,0,0,0.35)}
 .frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.frow+.frow,.frow+.frow-more .frow:first-child,.frow-more+.frow{margin-top:10px;padding-top:10px;border-top:1px solid var(--bordlt)}
+.fbar.open{margin-bottom:8px}
+/* Extra filters live outside the sticky bar so they scroll away with the page instead of covering the list. */
+.fmore{background:var(--card);border:1px solid var(--border);padding:14px 16px;margin-bottom:24px;border-radius:4px;display:none}
+.fmore.show{display:block}
+.moreToggle .nf{display:inline-block;min-width:16px;margin-left:5px;padding:0 4px;border-radius:8px;background:rgba(201,162,77,0.25);color:var(--gold);font-size:0.62rem;text-align:center}
+@media(max-height:500px){.fbar{position:static;box-shadow:none}}
+.frow+.frow{margin-top:10px;padding-top:10px;border-top:1px solid var(--bordlt)}
 .flbl{font-size:0.68rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--txd);font-weight:600;margin-right:4px;flex-shrink:0}
 .sw{position:relative;display:inline-flex}
 .si{border:1px solid var(--border);background:rgba(224,216,204,0.05);padding:7px 26px 7px 12px;color:var(--tx);font-size:13px;font-family:var(--fb);width:200px;outline:none;border-radius:3px}
@@ -205,7 +211,6 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 .gn-none{color:var(--txd);font-size:0.82rem;padding:14px 0}
 .pill .wdot{margin-right:5px;width:7px;height:7px}
 
-.moreToggle{display:none}
 @media(max-width:600px){
   header{flex-direction:column;align-items:flex-start}
   .grid{grid-template-columns:1fr}
@@ -218,9 +223,6 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
   .cpanel table{table-layout:auto;min-width:560px}
   .cpanel th{width:60px}
   .cpanel td{min-width:140px}
-  .moreToggle{display:inline-block}
-  .frow-more{display:none}
-  .frow-more.show{display:block}
 }
 </style>
 </head>
@@ -237,6 +239,7 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
     </div>
   </header>
   <div class="fbar" id="filters"></div>
+  <div class="fmore" id="filters-more"></div>
   <div class="status" id="status"></div>
   <div id="shelves"></div>
   <div class="legend">
@@ -483,8 +486,17 @@ function getFiltered(over){
 const countFor=(key,id)=>getFiltered({[key]:id}).length;
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
-let filtersExpanded=false;
-function toggleMoreFilters(){filtersExpanded=!filtersExpanded;renderFilters();}
+// Open by default on roomy screens, closed on phones.
+let filtersExpanded=innerWidth>600&&innerHeight>500;
+function toggleMoreFilters(){
+  filtersExpanded=!filtersExpanded;renderFilters();
+  // If opened while scrolled down the list, bring the extra filters into view.
+  if(filtersExpanded){
+    const bar=document.getElementById('filters'),top=document.getElementById('filters-more').getBoundingClientRect().top;
+    const pinned=getComputedStyle(bar).position==='sticky'?bar.offsetHeight+8:0;
+    if(top<pinned||top>innerHeight)scrollBy({top:top-pinned,behavior:'smooth'});
+  }
+}
 function countPill(key,id,cls,label,onclick){
   const c=countFor(key,id);
   return`<button class="pill${cls}${c===0?' zero':''}" data-key="${key}" data-val="${id}" onclick="${onclick}">${label}<span class="pn">${c}</span></button>`;
@@ -497,7 +509,9 @@ function updatePillCounts(){
   });
 }
 function renderFilters(){
-  document.getElementById("filters").innerHTML=`
+  const hidden=(S.mood?1:0)+(S.time!=="any"?1:0);  // active filters tucked inside "More filters"
+  const bar=document.getElementById("filters");bar.classList.toggle('open',filtersExpanded);
+  bar.innerHTML=`
     <div class="frow">
       <span class="sw">
         <input class="si" id="sb" type="text" placeholder="Search games, vibes, mechanics..." autocomplete="off" value="${esc(S.q)}">
@@ -506,9 +520,10 @@ function renderFilters(){
       <span class="flbl">Players</span>
       ${PF.map(f=>countPill('pf',f.id,S.pf===f.id?' on':'',f.l,`setPF('${f.id}')`)).join("")}
       <button class="pc diceBtn" onclick="pickRandom()" title="Pick a random game from the current filters">🎲 Pick for me</button>
-      <button class="pc moreToggle" onclick="toggleMoreFilters()">${filtersExpanded?'▴':'▾'} More filters</button>
-    </div>
-    <div class="frow-more${filtersExpanded?' show':''}">
+      <button class="pc moreToggle" onclick="toggleMoreFilters()" aria-expanded="${filtersExpanded}">${filtersExpanded?'▴ Hide filters':`▾ More filters${hidden?`<span class="nf">${hidden}</span>`:''}`}</button>
+    </div>`;
+  const more=document.getElementById("filters-more");more.classList.toggle('show',filtersExpanded);
+  more.innerHTML=`
       <div class="frow">
         <span class="flbl">Mood</span>
         ${Object.keys(MOODS).map(k=>countPill('mood',k,` pm-${k}${S.mood===k?' on':''}`,MOODS[k],`setMood('${k}')`)).join("")}
@@ -524,8 +539,7 @@ function renderFilters(){
         <span style="flex:1"></span>
         <span class="flbl">Sort</span>
         ${SORTS.map(s=>`<button class="pill${S.sort===s.id?' on':''}" onclick="setSort('${s.id}')" style="font-size:0.68rem">${s.l}</button>`).join("")}
-      </div>
-    </div>`;
+      </div>`;
   let searchTimer=null;
   document.getElementById("sb").addEventListener("input",function(e){
     S.q=e.target.value;saveState();
