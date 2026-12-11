@@ -4,11 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Blake's Game Shelf</title>
+<meta name="description" content="Browse the shelf and pick something to play tonight.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,400;0,700;0,800;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg:#161210;--bg2:#1c1814;--card:#221e19;
-  --tx:#e0d8cc;--txd:rgba(224,216,204,0.4);--txm:rgba(224,216,204,0.6);
+  --tx:#e0d8cc;--txd:rgba(224,216,204,0.58);--txm:rgba(224,216,204,0.74);
   --gold:#c9a24d;--rust:#c75a30;--forest:#5a8a5a;--slate:#8a9aaa;
   --border:rgba(224,216,204,0.1);--bordlt:rgba(224,216,204,0.06);
   --fd:'Bitter',Georgia,serif;--fb:'DM Sans',sans-serif;
@@ -92,11 +94,20 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 .card[data-wc="2"] .wdot{background:#5a9e7a}
 .card[data-wc="1"] .wdot{background:#9e9a5e}
 
-.card-thumb{flex-shrink:0;width:64px;height:64px;overflow:hidden;border-radius:3px;position:relative;background:rgba(224,216,204,0.06)}
-.card-thumb img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity 0.3s}
-.card-thumb img.ld{opacity:1}
-.card-thumb .av{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:1.6rem;position:absolute;inset:0;pointer-events:none;transition:opacity 0.3s}
-.card-thumb:has(img.ld) .av{opacity:0}
+/* Emoji game tokens: a bevelled tile like a board-game chit. Hue comes from the game name (--h). */
+.tok{--h:30;position:relative;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:22%;overflow:hidden;line-height:1;user-select:none;
+  background:linear-gradient(145deg,hsl(var(--h) 46% 40%),hsl(var(--h) 50% 22%));
+  box-shadow:inset 0 1px 0 hsl(var(--h) 60% 66% / 0.5),inset 0 -3px 0 rgba(0,0,0,0.3),0 2px 6px rgba(0,0,0,0.35)}
+.tok::after{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle at 28% 20%,rgba(255,255,255,0.22),transparent 55%);pointer-events:none}
+.tok>span{display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,0.45));transition:transform 0.2s cubic-bezier(0.3,1.6,0.5,1)}
+.tok-sm{width:40px;height:40px;font-size:1.35rem}
+.tok-md{width:64px;height:64px;font-size:2.1rem}
+.tok-lg{width:96px;height:96px;font-size:3.1rem}
+.card:hover .tok>span,.card:active .tok>span,.gn-row:hover .tok>span,.gn-row:active .tok>span{transform:scale(1.14) rotate(-7deg)}
+.tok.spin>span{filter:blur(0.6px) drop-shadow(0 2px 2px rgba(0,0,0,0.45))}
+.tok.land>span{animation:tokLand 0.35s cubic-bezier(0.3,1.6,0.5,1)}
+@keyframes tokLand{0%{transform:scale(0.6) rotate(-20deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.tok>span{transition:none}.tok.land>span{animation:none}}
 
 .card-body{flex:1;min-width:0}
 .card-title{font-family:var(--fd);font-size:0.9rem;font-weight:700;line-height:1.2;margin-bottom:3px}
@@ -121,10 +132,6 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 .modal-x{position:absolute;top:10px;right:12px;background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--txd);padding:4px 8px;z-index:5}
 .modal-x:hover{color:var(--tx)}
 .modal-top{display:flex;gap:16px;margin-bottom:16px}
-.modal-thumb{flex-shrink:0;width:88px;height:88px;overflow:hidden;border-radius:3px;position:relative;background:rgba(224,216,204,0.06)}
-.modal-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.modal-thumb .av{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.2rem}
-.modal-thumb img.ld+.av{display:none}
 .modal-info h2{font-family:var(--fd);font-size:1.25rem;font-weight:800;line-height:1.2;margin-bottom:8px}
 .modal-stats{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
 .modal-stats .tag{font-size:0.72rem;padding:3px 8px}
@@ -155,6 +162,10 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 .cpanel{position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid rgba(224,216,204,0.15);box-shadow:0 -8px 30px rgba(0,0,0,0.5);z-index:100;transform:translateY(100%);transition:transform 0.3s;padding:14px 20px;max-height:50vh;overflow-y:auto}
 .cpanel.show{transform:translateY(0)}
 .cphdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cphdr{gap:10px}
+.cptog{display:flex;align-items:center;gap:10px;flex:1;background:none;border:none;color:var(--tx);cursor:pointer;text-align:left;padding:4px 0;font-family:var(--fb)}
+.cptog span{font-size:0.72rem;color:var(--txd)}
+.cpanel:has(.cptable-wrap[hidden]) .cphdr{margin-bottom:0}
 .cphdr h3{font-family:var(--fd);font-size:0.95rem;font-weight:700}
 .cpclear{font-size:0.7rem;color:var(--txd);cursor:pointer;background:none;border:1px solid var(--border);padding:4px 10px;font-family:var(--fb);border-radius:4px}
 .cptable-wrap{overflow-x:auto}
@@ -227,13 +238,10 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 .gn-edit .gn-opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .gn-edit .gn-done{margin-left:auto}
 .gn-feat{background:var(--card);border:1px solid rgba(201,162,77,0.4);border-radius:8px;padding:16px;margin:16px 0 10px}
-.gn-feat.anim{animation:cardIn 0.25s ease both}
 .gn-foot.stick{position:sticky;bottom:-28px;background:var(--bg2);margin:12px -28px -28px;padding:12px 28px 16px;border-top:1px solid var(--bordlt)}
 @media(max-width:600px){.gn-foot.stick{bottom:-20px;margin:12px -20px -20px;padding:12px 20px 16px}}
 .gn-flbl{font-size:0.66rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--gold);font-weight:700;margin-bottom:10px}
 .gn-fbody{display:flex;gap:14px}
-.gn-fthumb{flex-shrink:0;width:96px;height:96px;border-radius:4px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;font-size:2.4rem}
-.gn-fthumb img,.gn-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .gn-fname{font-family:var(--fd);font-size:1.2rem;font-weight:800;line-height:1.2;margin-bottom:6px}
 .gn-fblurb{font-size:0.8rem;color:var(--txm);line-height:1.5;margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .gn-fact{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -242,7 +250,6 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 .gn-list{display:flex;flex-direction:column;gap:6px}
 .gn-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:4px;padding:6px 10px 6px 6px;cursor:pointer;color:var(--tx);font-family:var(--fb);transition:border-color 0.12s}
 .gn-row:hover{border-color:rgba(224,216,204,0.25)}
-.gn-thumb{flex-shrink:0;width:40px;height:40px;border-radius:3px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;font-size:1.2rem}
 .gn-name{font-family:var(--fd);font-weight:700;font-size:0.86rem;line-height:1.2;flex:1;min-width:0}
 .gn-name .card-stats{margin:3px 0 0}
 .gn-name .tag,.gn-feat .tag{font-family:var(--fb)}
@@ -253,12 +260,22 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 @media(max-width:600px){
   .gn-qt{font-size:1.3rem}
   .gn-grid{grid-template-columns:repeat(3,1fr)}
-  .gn-fthumb{width:72px;height:72px;font-size:1.8rem}
+  .gn-feat .tok-lg{width:76px;height:76px;font-size:2.5rem}
   .gn-sent{font-size:1.08rem}
 }
 
+.m-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.m-acts .bgg-btn{margin-top:0}
+.cmp-btn{background:none;border:1px solid var(--border);color:var(--txm);font-family:var(--fb);font-size:0.82rem;font-weight:600;padding:10px 16px;border-radius:4px;cursor:pointer}
+.cmp-btn:hover{color:var(--tx);border-color:rgba(224,216,204,0.3)}
+.cmp-btn.on{border-color:var(--slate);color:var(--tx);background:rgba(138,154,170,0.18)}
+.cmp-btn:disabled{opacity:0.4;cursor:default}
 @media(max-width:600px){
-  header{flex-direction:column;align-items:flex-start}
+  header{flex-direction:column;align-items:stretch;padding:22px 0 16px;gap:12px}
+  .hl p{display:none}
+  .hdr-r{align-items:stretch}
+  .gn-open{flex:1;font-size:0.9rem}
+  .badge{font-size:1.4rem;padding:8px 14px}
   .grid{grid-template-columns:1fr}
   .sw{width:100%}
   .si{width:100%}
@@ -315,10 +332,7 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
       <button class="pc" onclick="rollAgain()">Roll again</button>
     </div>
     <div class="modal-top">
-      <div class="modal-thumb" id="m-thumb">
-        <img id="m-img" src="" alt="" onload="this.classList.add('ld')">
-        <div class="av" id="m-av"></div>
-      </div>
+      <div class="tok tok-lg" id="m-tok"><span id="m-av"></span></div>
       <div class="modal-info">
         <h2 id="m-title"></h2>
         <div class="modal-stats" id="m-stats"></div>
@@ -329,27 +343,20 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
     <div class="modal-section" id="m-ld-section"></div>
     <div class="modal-section"><h3>Mechanics</h3><div class="modal-mechs" id="m-mechs"></div></div>
     <div class="modal-section"><h3>Vibes</h3><div class="modal-moods" id="m-moods"></div></div>
+    <div class="m-acts">
     <a class="bgg-btn" id="m-btn" href="#" target="_blank" rel="noopener">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
       Open on BoardGameGeek
     </a>
+    <button class="cmp-btn" id="m-cmp" onclick="modalCmp()"></button>
+    </div>
   </div>
 </div>
 
 <script src="games.js"></script>
 <script>
 const CONFIG = {
-  api: {
-    endpoint:   "https://boardgamegeek.com/xmlapi2/thing",
-    token:      "",        // Bearer token if needed
-    batchSize:  20,        // IDs per request
-    retryDelay: 3000,      // ms after a 202 before retrying
-    maxRetries: 5,         // max 202 retry attempts per batch
-    batchDelay: 1500,      // ms between batches
-  },
   cache: {
-    key:             "bgs_v8",     // bump suffix to bust the image cache
-    minValidEntries: 20,
     stateKey:        "bgs_state_v1",  // bump suffix to reset saved filters
   },
   weight: {
@@ -380,10 +387,6 @@ const CONFIG = {
     modalCloseDelay: 200,  // ms for fade-out before display:none
     searchDebounce:  150,  // ms of idle typing before the grid re-renders
   },
-  avatarColors: [
-    '#9e4e28','#b87820','#2d5a2d','#4a6080',
-    '#6a3080','#5a5020','#357060','#705030',
-  ],
 };
 const ML=MECHANICS;
 function wCat(w){const t=CONFIG.weight;return w>=t.heavy?5:w>=t.medHeavy?4:w>=t.medium?3:w>=t.medLight?2:1;}
@@ -459,59 +462,25 @@ function saveState(){
   catch(e){console.warn('[State] Could not save filters:',e);}
 }
 let S=loadState();
-const imgCache={};
+// Box art used to come from the BGG API, which now needs a registered token.
+// The site leans into emoji tokens instead; clear the old image cache.
+try{localStorage.removeItem('bgs_v8');}catch(e){}
 
-function avColor(str){
-  const pal=CONFIG.avatarColors;
-  let h=0;for(let i=0;i<str.length;i++)h=(str.charCodeAt(i)+((h<<5)-h))|0;
-  return pal[Math.abs(h)%pal.length];
-}
-function shade(hex,amt){
-  const n=parseInt(hex.slice(1),16);
-  const clamp=v=>Math.max(0,Math.min(255,v));
-  const r=clamp(((n>>16)&255)+amt),g=clamp(((n>>8)&255)+amt),b=clamp((n&255)+amt);
-  return`rgb(${r},${g},${b})`;
-}
-function avGradient(color){return`linear-gradient(135deg, ${shade(color,30)}, ${shade(color,-20)})`;}
-
-async function fetchImages(){
-  try{const c=localStorage.getItem(CONFIG.cache.key);if(c){const p=JSON.parse(c);if(p&&Object.keys(p).length>CONFIG.cache.minValidEntries){Object.assign(imgCache,p);updateThumbsInPlace();refreshImages(p);return;}}}catch(e){}
-  await refreshImages({});
-}
-async function refreshImages(ex){
-  const ids=G.filter(g=>g.bgg).map(g=>g.bgg),bs=CONFIG.api.batchSize,all={...ex};
-  for(let i=0;i<ids.length;i+=bs){
-    const batch=ids.slice(i,i+bs);
-    try{
-      const url=`${CONFIG.api.endpoint}?id=${batch.join(",")}`;
-      const opts={};
-      if(CONFIG.api.token)opts.headers={"Authorization":"Bearer "+CONFIG.api.token};
-      let r=await fetch(url,opts);
-      let attempts=0;
-      while(r.status===202&&attempts++<CONFIG.api.maxRetries){await new Promise(res=>setTimeout(res,CONFIG.api.retryDelay));r=await fetch(url,opts);}
-      if(r.status===202){console.warn('[BGG] Still queued after',CONFIG.api.maxRetries,'retries — batch skipped:',batch);}
-      else if(!r.ok){console.warn('[BGG] HTTP',r.status,'for batch:',batch);}
-      else{
-        const xml=new DOMParser().parseFromString(await r.text(),"text/xml");
-        xml.querySelectorAll("item").forEach(it=>{
-          const id=parseInt(it.getAttribute("id")),im=it.querySelector("image"),th=it.querySelector("thumbnail");
-          const u=(im&&im.textContent)||(th&&th.textContent);
-          if(u&&id){all[id]=u.trim().replace(/^\/\//,"https://");imgCache[id]=all[id];}
-          else if(id){console.warn('[BGG] No image found for game ID',id);}
-        });
-      }
-    }catch(e){console.warn('[BGG] Fetch error:',e);}
-    updateThumbsInPlace();
-    await new Promise(r=>setTimeout(r,CONFIG.api.batchDelay));
-  }
-  try{localStorage.setItem(CONFIG.cache.key,JSON.stringify(all));}catch(e){console.warn('[BGG] Could not save image cache:',e);}
-  updateThumbsInPlace();
-}
-function updateThumbsInPlace(){
-  document.querySelectorAll('.card-thumb[data-id]').forEach(el=>{
-    const src=imgCache[el.dataset.id];
-    if(src){const img=el.querySelector('img');if(img&&!img.classList.contains('ld')){img.src=src;img.style.display='';}}
-  });
+function nameHue(str){let h=0;for(let i=0;i<str.length;i++)h=(str.charCodeAt(i)+((h<<5)-h))|0;return Math.abs(h)%360;}
+const tokenHTML=(g,size,id)=>`<span class="tok tok-${size}"${id?` id="${id}"`:''} style="--h:${nameHue(g.n)}"><span>${g.i}</span></span>`;
+// Slot-machine spin: flick through other games' emoji, then land on the real one.
+function spinToken(el,g){
+  if(!el)return;
+  const face=el.firstElementChild,done=()=>{face.textContent=g.i;el.style.setProperty('--h',nameHue(g.n));el.classList.remove('spin');el.classList.remove('land');void el.offsetWidth;el.classList.add('land');};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return done();
+  clearTimeout(el._spin);el.classList.add('spin');
+  let n=0;const steps=10;
+  (function tick(){
+    if(n++>=steps)return done();
+    const r=G[Math.floor(Math.random()*G.length)];
+    face.textContent=r.i;el.style.setProperty('--h',nameHue(r.n));
+    el._spin=setTimeout(tick,40+n*9);   // slows down as it settles
+  })();
 }
 
 function getFiltered(over){
@@ -658,7 +627,6 @@ const gnCount=over=>gnMatch(over).fit.length;
 let gnStep=1;       // 1-3 = question screens, 0 = results
 let gnEdit=null;    // which sentence blank is open on the results screen
 let gnAll=false;    // "show all" expanded
-let gnAnim=false;   // animate the featured card only when it changes
 let gnOrder=[],gnIdx=0,gnKey='';  // shuffled fit list; gnIdx = featured game
 
 function gnShuffle(){
@@ -669,10 +637,9 @@ function gnShuffle(){
   for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
   gnOrder=ids;
 }
-const thumbHTML=(g,cls)=>{const c=g.bgg&&imgCache[g.bgg];return`<span class="${cls}" style="background:${avGradient(avColor(g.n))}">${g.i}${c?`<img src="${c}" alt="" onerror="this.remove()">`:''}</span>`;};
 const statsHTML=g=>{const wc=wCat(g.w);return`<span class="card-stats"><span class="tag tag-p">👥 ${g.p}</span><span class="tag tag-t">⏱ ${g.t}m</span><span class="tag tag-w">${WLABELS[wc]} · ${g.w.toFixed(1)}</span></span>`;};
 function gnRowHTML(g){
-  return`<button class="gn-row" onclick="openGame('${g.id}')">${thumbHTML(g,'gn-thumb')}
+  return`<button class="gn-row" onclick="openGame('${g.id}')">${tokenHTML(g,'sm')}
     <span class="gn-name"><span class="wdot" style="background:${WDOT[wCat(g.w)]}"></span>${esc(g.n)}${statsHTML(g)}</span></button>`;
 }
 
@@ -716,7 +683,7 @@ function gnToggle(k,v){
   const a=S.gn[k].includes(v)?S.gn[k].filter(x=>x!==v):[...S.gn[k],v].sort((x,y)=>x-y);
   S.gn={...S.gn,[k]:a};saveState();renderGN();
 }
-function gnFinish(){S.gn={...S.gn,done:true};saveState();gnEdit=null;gnGo(0);}
+function gnFinish(){S.gn={...S.gn,done:true};saveState();gnEdit=null;gnGo(0);gnSpin();}
 function gnGo(step){gnStep=step;renderGN();document.querySelector('#gnov .modal').scrollTop=0;}
 
 // Results screen
@@ -753,9 +720,9 @@ function gnResultsHTML(){
     h+=`<div class="gn-none">Nothing on the shelf fits all three.${sugg.length?` Try one of these:<div class="gn-opts">${sugg.join('')}</div>`:' Tap a highlighted word above to change it.'}</div>`;
   }else{
     const g=fit[gnIdx%fit.length],n=fit.length;
-    h+=`<div class="gn-feat${gnAnim?' anim':''}">
+    h+=`<div class="gn-feat">
       <div class="gn-flbl">Tonight's pick${n>1?` · ${gnIdx%n+1} of ${n}`:''}</div>
-      <div class="gn-fbody">${thumbHTML(g,'gn-fthumb')}
+      <div class="gn-fbody">${tokenHTML(g,'lg','gn-ftok')}
         <div style="flex:1;min-width:0"><div class="gn-fname">${esc(g.n)}</div>${statsHTML(g)}<div class="gn-fblurb">${esc(g.v)}</div></div></div>
       <div class="gn-fact">${n>1?`<button class="gn-go diceBtn" onclick="gnReroll()">🎲 Something else</button>`:''}
         <button class="pc" onclick="openGame('${g.id}')">More about it →</button></div>
@@ -774,7 +741,8 @@ function gnResultsHTML(){
 function gnOpenEdit(k){gnEdit=gnEdit===k?null:k;renderGN();}
 function gnSetEdit(k,v){S.gn={...S.gn,[k]:v};saveState();if(k==='p'||gnEdit!==k)gnEdit=null;renderGN();}
 function gnClearBoth(){S.gn={...S.gn,w:[],len:[]};saveState();gnEdit=null;renderGN();}
-function gnReroll(){gnIdx++;gnAnim=true;renderGN();gnAnim=false;}
+function gnReroll(){gnIdx++;renderGN();gnSpin();}
+function gnSpin(){const el=document.getElementById('gn-ftok');if(el)spinToken(el,G.find(x=>x.id===gnOrder[gnIdx%gnOrder.length]));}
 
 function renderGN(){document.getElementById('gn-body').innerHTML=gnStep?gnStepHTML():gnResultsHTML();}
 function openGame(id){const g=G.find(x=>x.id===id);if(g)openModal(g);}
@@ -833,12 +801,9 @@ function renderShelves(){
 }
 
 function cardHTML(g){
-  const wc=wCat(g.w);const color=avColor(g.n);const cached=g.bgg&&imgCache[g.bgg];const isCmp=S.cmp.includes(g.id);
+  const wc=wCat(g.w);const isCmp=S.cmp.includes(g.id);
   return`<div class="card${isCmp?' cmp':''}" data-wc="${wc}" data-gid="${g.id}">
-    <div class="card-thumb"${g.bgg?` data-id="${g.bgg}"`:''}>
-      <img src="${cached||''}" alt="${g.n}" onload="this.classList.add('ld')" onerror="this.style.display='none'" ${cached?'':'style="display:none"'}>
-      <div class="av" style="background:${avGradient(color)}">${g.i}</div>
-    </div>
+    ${tokenHTML(g,'md')}
     <div class="card-body">
       <div class="card-title"><span class="wdot"></span>${g.n}</div>
       <div class="card-stats">
@@ -866,12 +831,11 @@ function attachCardListeners(){
 }
 
 function openModal(g,rollFrom){
-  const color=avColor(g.n);const wc=wCat(g.w);const shelf=SHELVES.find(s=>s.id===g.shelf);
+  const wc=wCat(g.w);const shelf=SHELVES.find(s=>s.id===g.shelf);mCur=g.id;
   document.getElementById('m-roll').style.display=rollFrom?'flex':'none';
-  const img=document.getElementById('m-img');img.classList.remove('ld');
-  const cached=g.bgg&&imgCache[g.bgg];
-  if(cached){img.src=cached;img.style.display='';}else{img.src='';img.style.display='none';}
-  document.getElementById('m-av').textContent=g.i;document.getElementById('m-av').style.background=avGradient(color);
+  const tok=document.getElementById('m-tok');
+  if(rollFrom)spinToken(tok,g);else{document.getElementById('m-av').textContent=g.i;tok.style.setProperty('--h',nameHue(g.n));}
+  updateModalCmp();
   document.getElementById('m-title').textContent=g.n;
   document.getElementById('m-stats').innerHTML=`
     <span class="tag tag-p">👥 ${g.p} players</span>
@@ -896,6 +860,14 @@ function openModal(g,rollFrom){
   requestAnimationFrame(()=>ov.classList.add('on'));
 }
 
+// Compare from the details popup, so it works on touch screens too.
+let mCur=null;
+function updateModalCmp(){
+  const b=document.getElementById('m-cmp'),on=S.cmp.includes(mCur),full=!on&&S.cmp.length>=CONFIG.ui.maxCompare;
+  b.classList.toggle('on',on);b.disabled=full;
+  b.textContent=on?'⚖️ In compare (tap to remove)':full?`Compare is full (${CONFIG.ui.maxCompare})`:'➕ Add to compare';
+}
+function modalCmp(){if(mCur){toggleCmp(mCur);updateModalCmp();}}
 function closeModal(){const ov=document.getElementById('overlay');ov.classList.remove('on');setTimeout(()=>{ov.style.display='none';},CONFIG.ui.modalCloseDelay);}
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
@@ -908,6 +880,9 @@ function toggleCmp(id){
   else if(S.cmp.length<CONFIG.ui.maxCompare)S.cmp.push(id);
   renderShelves();
 }
+// On phones the compare panel starts as a slim bar so it doesn't bury the list.
+let cmpOpen=innerWidth>600;
+function toggleCmpPanel(){cmpOpen=!cmpOpen;renderCompare();}
 function clearCmp(){S.cmp=[];renderShelves();}
 
 function renderCompare(){
@@ -917,8 +892,8 @@ function renderCompare(){
   function wBar(w){const pct=((w-1)/4)*100;const clrMap={5:'var(--rust)',4:'var(--gold)',3:'var(--forest)',2:'#5a9e7a',1:'#9e9a5e'};const clr=clrMap[wCat(w)]||'var(--gold)';return`${w.toFixed(1)} <span class="wbar" style="width:${Math.max(pct,8)}px;background:${clr}"></span>`;}
   function tr(lbl,fn){return`<tr><th>${lbl}</th>${games.map(g=>`<td>${fn(g)}</td>`).join("")}</tr>`;}
   panel.innerHTML=`
-    <div class="cphdr"><h3>Compare ${games.length} game${games.length>1?'s':''}</h3><button class="cpclear" onclick="clearCmp()">✕ Clear</button></div>
-    <div class="cptable-wrap"><table>
+    <div class="cphdr"><button class="cptog" onclick="toggleCmpPanel()" aria-expanded="${cmpOpen}"><h3>⚖️ Compare ${games.length} game${games.length>1?'s':''}</h3><span>${cmpOpen?'▾ Hide':'▴ Show'}</span></button><button class="cpclear" onclick="clearCmp()">✕ Clear</button></div>
+    <div class="cptable-wrap"${cmpOpen?'':' hidden'}><table>
       <tr><th></th>${games.map(g=>`<td><div class="cpname">${g.n}</div><div class="cpvibe">${g.v.slice(0,80)}...</div></td>`).join("")}</tr>
       ${tr("Players",g=>g.p)}
       ${tr("Time",g=>g.t+"m")}
@@ -939,7 +914,7 @@ function setGroup(id){S.group=id;saveState();renderFilters();renderShelves();}
 function setSort(id){S.sort=id;saveState();renderFilters();renderShelves();}
 
 document.getElementById("total").textContent=G.length;
-renderFilters();renderShelves();fetchImages();
+renderFilters();renderShelves();
 </script>
 </body>
 </html>
