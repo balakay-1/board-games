@@ -588,7 +588,7 @@ function gnRowHTML(g){
 function renderGN(){
   const gn=S.gn,{fit,tight}=gnMatch(),cfg=CONFIG.gameNight;
   const cnt=over=>gnMatch(over).fit.length;
-  const pill=(on,label,n,fn)=>`<button class="pill${on?' on':''}${n===0?' zero':''}" onclick="${fn}">${label}<span class="pn">${n}</span></button>`;
+  const pill=(on,label,n,fn,plus)=>`<button class="pill${on?' on':''}${n===0?' zero':''}" onclick="${fn}">${label}<span class="pn">${plus?'+':''}${n}</span></button>`;
   document.getElementById('gn-body').innerHTML=`
     <div class="gn-q"><span class="flbl">Players</span>
       <div class="gn-step">
@@ -600,10 +600,10 @@ function renderGN(){
     <div class="gn-q"><span class="flbl">Time we have</span>
       <div class="gn-opts">${cfg.minutes.map(m=>pill(gn.t===m,minLabel(m),cnt({t:m}),`gnSet('t',${m})`)).join('')}</div>
     </div>
-    <div class="gn-q"><span class="flbl">Weight <span style="text-transform:none;letter-spacing:0;font-weight:400">(pick any; none = all)</span></span>
+    <div class="gn-q"><span class="flbl">Weight <span style="text-transform:none;letter-spacing:0;font-weight:400">(pick any mix; none = all)</span></span>
       <div class="gn-opts">
         ${pill(!gn.w.length,'Any',cnt({w:[]}),"gnSet('w',[])")}
-        ${[1,2,3,4,5].map(c=>pill(gn.w.includes(c),`<span class="wdot" style="background:${WDOT[c]}"></span>${WLABELS[c]}`,cnt({w:[c]}),`gnToggleW(${c})`)).join('')}
+        ${[1,2,3,4,5].map(c=>pill(gn.w.includes(c),`<span class="wdot" style="background:${WDOT[c]}"></span>${WLABELS[c]}`,cnt({w:[c]}),`gnToggleW(${c})`,gn.w.length&&!gn.w.includes(c))).join('')}
       </div>
     </div>
     <div class="gn-res">
