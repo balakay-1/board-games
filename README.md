@@ -26,10 +26,10 @@ All game data lives in **`games.js`**. You never need to touch `index.html` to a
 
 ### Game night picker
 
-The 🌙 button in the header asks three questions, one per screen: how many players, how long you have, and how heavy (any mix of weight categories, or none for anything). It then shows your answers as a sentence you can tap to change, a featured pick with a "Something else" reroll, a few runners-up, and a "Show all" link. After the first run it opens straight to results; "Start over" walks the questions again.
+The 🌙 button in the header asks three questions, one per screen: how many players, how long the games should be, and how heavy. Length and weight both take any mix (say Quick plus Medium for "a few fillers or one proper game"), or none for anything. It then shows your answers as a sentence you can tap to change, a featured pick with a "Something else" reroll, a few runners-up, and a "Show all" link. After the first run it opens straight to results; "Start over" walks the questions again.
 
-A game fits when the head count is inside its player range and its *longest* listed time fits. Games whose shortest time fits but longest doesn't show under "If you play fast" (in the full list, or when nothing fits). Answers are remembered in the browser.
+A game fits when the head count is inside its player range, its length bucket (from its *longest* listed time) is one you picked, and its weight is one you picked. Games whose time range overlaps a picked length without landing in it show under "If you play fast" (in the full list, or when nothing fits). Answers are remembered in the browser.
 
 ### Changing site behavior
 
-Thresholds (weight categories, time buckets, game night picker defaults, compare limit, BGG fetch settings) live in the `CONFIG` object at the top of the script in `index.html`.
+Thresholds (weight categories, time buckets, game night picker defaults and length buckets, compare limit, BGG fetch settings) live in the `CONFIG` object at the top of the script in `index.html`.

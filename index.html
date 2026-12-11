@@ -205,6 +205,10 @@ header{padding:40px 0 28px;border-bottom:1px solid rgba(224,216,204,0.15);margin
 .gn-wlist .gn-opt b{font-size:1rem;display:inline}
 .gn-wlist .gn-opt .wd{width:12px;height:12px;border-radius:50%;flex-shrink:0}
 .gn-wlist .gn-opt .tx{flex:1;min-width:0}
+.gn-wlist .gn-opt .wd.ic{width:auto;height:auto;font-size:1.1rem;border-radius:0}
+.gn-wlist .gn-opt .ct{font-size:0.72rem;color:var(--txd)}
+.gn-qs{font-size:0.8rem;color:var(--txd);margin:-8px 0 14px}
+.gn-hint{font-size:0.68rem;color:var(--txd);font-style:italic}
 .gn-wlist .gn-opt .ck{width:20px;height:20px;border-radius:4px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:var(--bg);flex-shrink:0}
 .gn-wlist .gn-opt.on .ck{background:var(--gold);border-color:var(--gold)}
 .gn-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px;flex-wrap:wrap}
@@ -356,8 +360,15 @@ const CONFIG = {
   },
   gameNight: {
     defaultPlayers: 4,
-    defaultMinutes: 60,
-    minutes: [20, 30, 45, 60, 90, 120, 180, 999],  // 999 = "All night"
+    // Game-length buckets for the picker, by a game's longest listed time.
+    // "word" is used in the results sentence. Last bucket catches everything longer.
+    lengths: [
+      {max: 20,  label: "Quick",  word: "quick",  icon: "⚡", desc: "20 min or less. Fillers, play a few"},
+      {max: 45,  label: "Short",  word: "short",  icon: "⏱️", desc: "Up to 45 min"},
+      {max: 90,  label: "Medium", word: "medium-length", icon: "🕰️", desc: "Up to an hour and a half"},
+      {max: 150, label: "Long",   word: "long",   icon: "🌙", desc: "Up to two and a half hours"},
+      {max: 999, label: "Epic",   word: "epic",   icon: "🏔️", desc: "The whole evening"},
+    ],
   },
   time: {
     quick:  20,   // <= this minutes → "quick"
@@ -434,12 +445,12 @@ const SORTS=[
   {id:"az",l:"A → Z",f:(a,b)=>a.n.localeCompare(b.n)},
 ];
 
-const DEFAULT_GN={p:CONFIG.gameNight.defaultPlayers,t:CONFIG.gameNight.defaultMinutes,w:[],done:false};
+const DEFAULT_GN={p:CONFIG.gameNight.defaultPlayers,len:[],w:[],done:false};
 const DEFAULT_STATE={q:"",pf:"any",mood:null,time:"any",cmp:[],sort:"lightest",group:"shelf",gn:DEFAULT_GN};
 function loadState(){
   try{
     const raw=localStorage.getItem(CONFIG.cache.stateKey);
-    if(raw){const saved=JSON.parse(raw);return{...DEFAULT_STATE,...saved,cmp:[],gn:(g=>({...g,p:Math.min(10,Math.max(2,g.p))}))({...DEFAULT_GN,...(saved.gn||{})})};}
+    if(raw){const saved=JSON.parse(raw);return{...DEFAULT_STATE,...saved,cmp:[],gn:(({t,...g})=>({...g,p:Math.min(10,Math.max(2,g.p))}))({...DEFAULT_GN,...(saved.gn||{})})};}
   }catch(e){console.warn('[State] Could not load saved filters:',e);}
   return{...DEFAULT_STATE};
 }
@@ -614,38 +625,44 @@ function pickRandom(){
 function rollAgain(){pickRandom();}
 
 // ── Game night picker ─────────────────────────────────────────────
-// Flow: three question screens (players, time, weight), then a results
-// screen. Results show the answers as a sentence you can tap to edit, a
-// featured pick you can reroll in place, a short list of runners-up, and
-// "show all". After the first run, opening the picker goes straight to results.
+// Flow: three question screens (players, game length, weight), then a
+// results screen. Results show the answers as a sentence you can tap to
+// edit, a featured pick you can reroll in place, a short list of
+// runners-up, and "show all". After the first run, opening the picker
+// goes straight to results.
 //
-// A game "fits" when the exact head count is in its player range, its
-// longest listed time fits the time you have, and its weight category
-// is one of the selected ones (none selected = any weight). Games whose
-// shortest listed time fits, but not their longest, go in "If you play fast".
+// Length and weight are both multi-select (none picked = any), so
+// "a few quick ones or one medium game" is a single answer. A game's
+// length bucket comes from its longest listed time. A game whose range
+// overlaps a picked bucket without landing in one goes under
+// "If you play fast".
 const WDOT={5:'var(--rust)',4:'var(--gold)',3:'var(--forest)',2:'#5a9e7a',1:'#9e9a5e'};
 const WWORD={1:'light',2:'medium-light',3:'medium',4:'medium-heavy',5:'heavy'};
 const WDESC={1:'Grab-and-go, zero rules overhead',2:'Easy to teach, satisfying to play',3:'The sweet spot for most nights',4:'Meaty but manageable',5:'Plan your evening around it'};
+const LENS=CONFIG.gameNight.lengths;                 // index = bucket id
+const lenLo=i=>i?LENS[i-1].max+1:0;
+const lenOf=g=>{const m=maxTime(g.t);const i=LENS.findIndex(l=>m<=l.max);return i<0?LENS.length-1:i;};
 const P_OPTS=[2,3,4,5,6,7,8,9,10];                 // 10 is shown as "10+"
 const pLabel=p=>p>=10?'10+':String(p);
-const minLabel=m=>m>=999?"All night":m<60?`${m} min`:`${m/60} hr${m>60?'s':''}`;
-const minWords=m=>({20:'20 minutes',30:'half an hour',45:'45 minutes',60:'an hour',90:'an hour and a half',120:'two hours',180:'three hours'})[m]||(m>=999?'all night':`${m} minutes`);
 const listWords=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1];
 
 function gnMatch(over){
   const st={...S.gn,...over};
   const base=G.filter(g=>g.pn<=st.p&&g.px>=st.p&&(!st.w.length||st.w.includes(wCat(g.w))));
-  return{fit:base.filter(g=>maxTime(g.t)<=st.t),tight:base.filter(g=>maxTime(g.t)>st.t&&minTime(g.t)<=st.t)};
+  const fit=base.filter(g=>!st.len.length||st.len.includes(lenOf(g)));
+  const tight=st.len.length?base.filter(g=>!fit.includes(g)&&st.len.some(i=>minTime(g.t)<=LENS[i].max&&maxTime(g.t)>=lenLo(i))):[];
+  return{fit,tight};
 }
 const gnCount=over=>gnMatch(over).fit.length;
 
 let gnStep=1;       // 1-3 = question screens, 0 = results
 let gnEdit=null;    // which sentence blank is open on the results screen
 let gnAll=false;    // "show all" expanded
+let gnAnim=false;   // animate the featured card only when it changes
 let gnOrder=[],gnIdx=0,gnKey='';  // shuffled fit list; gnIdx = featured game
 
 function gnShuffle(){
-  const key=JSON.stringify([S.gn.p,S.gn.t,S.gn.w]);
+  const key=JSON.stringify([S.gn.p,S.gn.len,S.gn.w]);
   if(key===gnKey)return;
   gnKey=key;gnIdx=0;gnAll=false;
   const ids=gnMatch().fit.map(g=>g.id);
@@ -659,57 +676,81 @@ function gnRowHTML(g){
     <span class="gn-name"><span class="wdot" style="background:${WDOT[wCat(g.w)]}"></span>${esc(g.n)}${statsHTML(g)}</span></button>`;
 }
 
+// Multi-select question: k is 'len' or 'w'
+const OPTS={
+  len:()=>LENS.map((l,i)=>({v:i,label:l.label,desc:l.desc,icon:`<span class="wd ic">${l.icon}</span>`})),
+  w:()=>[1,2,3,4,5].map(c=>({v:c,label:WLABELS[c],desc:WDESC[c],icon:`<span class="wd" style="background:${WDOT[c]}"></span>`})),
+};
+// Counts on step 2 ignore weight, which hasn't been asked yet.
+function multiHTML(k){
+  const sel=S.gn[k],ctx=k==='len'?{w:[]}:{};
+  return`<div class="gn-wlist">${OPTS[k]().map(o=>{const n=gnCount({...ctx,[k]:[o.v]}),on=sel.includes(o.v);
+    return`<button class="gn-opt${on?' on':''}${n===0?' zero':''}" onclick="gnToggle('${k}',${o.v})" aria-pressed="${on}">
+      ${o.icon}<span class="tx"><b>${o.label}</b><small>${o.desc}</small></span>
+      <span class="ct">${n}</span><span class="ck">${on?'✓':''}</span></button>`;}).join('')}</div>`;
+}
+
 // Question screens
 function gnStepHTML(){
   const gn=S.gn,dots=[1,2,3].map(i=>`<i class="${i<=gnStep?'on':''}"></i>`).join('');
   const top=`<div class="gn-top">${gnStep>1?`<button class="gn-back" onclick="gnGo(${gnStep-1})">← Back</button>`:''}
     <div class="gn-dots">${dots}</div><span class="gn-stepn">${gnStep} of 3</span></div>`;
-  const opt=(on,big,small,n,fn)=>`<button class="gn-opt${on?' on':''}${n===0?' zero':''}" onclick="${fn}"><b>${big}</b><small>${small}</small></button>`;
   const games=n=>`${n} game${n!==1?'s':''}`;
   if(gnStep===1)return top+`<div class="gn-qt">How many players tonight?</div>
-    <div class="gn-grid">${P_OPTS.map(p=>{const n=gnCount({p,t:999,w:[]});return opt(gn.done&&gn.p===p,pLabel(p),games(n),n,`gnAnswer('p',${p})`);}).join('')}</div>`;
-  if(gnStep===2)return top+`<div class="gn-qt">How long have you got?</div>
-    <div class="gn-grid">${CONFIG.gameNight.minutes.map(m=>{const n=gnCount({t:m,w:[]});return opt(gn.done&&gn.t===m,minLabel(m).replace(/ (min|hrs?)$/,'<small style="display:inline;font-size:0.7rem"> $1</small>'),games(n),n,`gnAnswer('t',${m})`);}).join('')}</div>
-    <div class="gn-foot"><span class="gn-live"><b>${gnCount({t:999,w:[]})}</b> games work for ${pLabel(gn.p)} players</span></div>`;
+    <div class="gn-grid">${P_OPTS.map(p=>{const n=gnCount({p,len:[],w:[]});
+      return`<button class="gn-opt${gn.done&&gn.p===p?' on':''}${n===0?' zero':''}" onclick="gnAnswer('p',${p})"><b>${pLabel(p)}</b><small>${games(n)}</small></button>`;}).join('')}</div>`;
+  if(gnStep===2){const n=gnCount({w:[]});return top+`<div class="gn-qt">How long should the games be?</div>
+    <div class="gn-qs">Pick as many as you like: a few quick ones, one long one, or a mix. None means any length.</div>
+    ${multiHTML('len')}
+    <div class="gn-foot stick"><span class="gn-live"><b>${n}</b> ${n!==1?'games':'game'} so far</span>
+      <button class="gn-go" onclick="gnGo(3)">Next →</button></div>`;}
   const n=gnCount();
   return top+`<div class="gn-qt">How much brain do you want to spend?</div>
-    <div class="gn-wlist">${[1,2,3,4,5].map(c=>{const k=gnCount({w:[c]});return`<button class="gn-opt${gn.w.includes(c)?' on':''}${k===0?' zero':''}" onclick="gnToggleW(${c})">
-      <span class="wd" style="background:${WDOT[c]}"></span><span class="tx"><b>${WLABELS[c]}</b><small>${WDESC[c]}</small></span>
-      <span style="font-size:0.72rem;color:var(--txd)">${k}</span><span class="ck">${gn.w.includes(c)?'✓':''}</span></button>`;}).join('')}</div>
-    <div class="gn-foot stick"><span class="gn-live">Pick any mix, or none for anything</span>
-      <button class="gn-go" onclick="gnFinish()">${gn.w.length?`Show ${n} game${n!==1?'s':''}`:`Anything goes (${n})`} →</button></div>`;
+    <div class="gn-qs">Pick as many as you like. None means any weight.</div>
+    ${multiHTML('w')}
+    <div class="gn-foot stick"><span class="gn-live"><b>${n}</b> ${n!==1?'games':'game'} fit</span>
+      <button class="gn-go" onclick="gnFinish()" ${n?'':'disabled'}>Show ${n!==1?'games':'it'} →</button></div>`;
 }
 function gnAnswer(k,v){S.gn={...S.gn,[k]:v};saveState();gnGo(gnStep+1);}
-function gnToggleW(c){
-  const w=S.gn.w.includes(c)?S.gn.w.filter(x=>x!==c):[...S.gn.w,c].sort();
-  S.gn={...S.gn,w};saveState();renderGN();
+function gnToggle(k,v){
+  const a=S.gn[k].includes(v)?S.gn[k].filter(x=>x!==v):[...S.gn[k],v].sort((x,y)=>x-y);
+  S.gn={...S.gn,[k]:a};saveState();renderGN();
 }
 function gnFinish(){S.gn={...S.gn,done:true};saveState();gnEdit=null;gnGo(0);}
 function gnGo(step){gnStep=step;renderGN();document.querySelector('#gnov .modal').scrollTop=0;}
 
 // Results screen
+function gnSentence(){
+  const gn=S.gn;
+  const blank=(k,txt)=>`<button class="gn-blank${gnEdit===k?' on':''}" onclick="gnOpenEdit('${k}')">${txt}</button>`;
+  const L=gn.len.length?blank('len',listWords(gn.len.map(i=>LENS[i].word))):null;
+  const W=gn.w.length?blank('w',listWords(gn.w.map(c=>WWORD[c]))):null;
+  const anyL=blank('len','any length'),anyW=blank('w','any weight');
+  const rest=L&&W?`${L} games that are ${W}`:L?`${L} games of ${anyW}`:W?`${W} games of ${anyL}`:`games of ${anyL} and ${anyW}`;
+  return`<div class="gn-sent">We're ${blank('p',`${pLabel(gn.p)} players`)} looking for ${rest}.</div>`;
+}
 function gnResultsHTML(){
   gnShuffle();
   const gn=S.gn,{tight}=gnMatch(),fit=gnOrder.map(id=>G.find(g=>g.id===id));
-  const blank=(k,txt)=>`<button class="gn-blank${gnEdit===k?' on':''}" onclick="gnOpenEdit('${k}')">${txt}</button>`;
-  const wTxt=gn.w.length?`something ${listWords(gn.w.map(c=>WWORD[c]))}`:'anything';
-  let h=`<div class="gn-sent">We're ${blank('p',`${pLabel(gn.p)} players`)} with ${blank('t',minWords(gn.t))}, up for ${blank('w',wTxt)}.</div>`;
+  const pill=(on,label,n,fn)=>`<button class="pill${on?' on':''}${n===0?' zero':''}" onclick="${fn}">${label}<span class="pn">${n}</span></button>`;
+  let h=gnSentence();
   if(gnEdit){
-    const pill=(on,label,n,fn)=>`<button class="pill${on?' on':''}${n===0?' zero':''}" onclick="${fn}">${label}<span class="pn">${n}</span></button>`;
     let o='';
     if(gnEdit==='p')o=P_OPTS.map(p=>pill(gn.p===p,pLabel(p),gnCount({p}),`gnSetEdit('p',${p})`)).join('');
-    if(gnEdit==='t')o=CONFIG.gameNight.minutes.map(m=>pill(gn.t===m,minLabel(m),gnCount({t:m}),`gnSetEdit('t',${m})`)).join('');
-    if(gnEdit==='w')o=pill(!gn.w.length,'Anything',gnCount({w:[]}),"gnSetEdit('w',[])")+
-      [1,2,3,4,5].map(c=>pill(gn.w.includes(c),`<span class="wdot" style="background:${WDOT[c]}"></span>${WLABELS[c]}`,gnCount({w:[c]}),`gnToggleW(${c})`)).join('')+
-      `<button class="pc gn-done" onclick="gnOpenEdit(null)">Done</button>`;
+    else{
+      const k=gnEdit,any=k==='len'?'Any length':'Any weight';
+      o=pill(!gn[k].length,any,gnCount({[k]:[]}),`gnSetEdit('${k}',[])`)+
+        OPTS[k]().map(x=>pill(gn[k].includes(x.v),(k==='w'?`<span class="wdot" style="background:${WDOT[x.v]}"></span>`:'')+x.label,gnCount({[k]:[x.v]}),`gnToggle('${k}',${x.v})`)).join('')+
+        `<span class="gn-hint">pick any mix</span><button class="pc gn-done" onclick="gnOpenEdit(null)">Done</button>`;
+    }
     h+=`<div class="gn-edit"><div class="gn-opts">${o}</div></div>`;
   }
   if(!fit.length){
     const sugg=[];
-    if(gn.w.length){const n=gnCount({w:[]});if(n)sugg.push(`<button class="pill" onclick="gnSetEdit('w',[])">Any weight<span class="pn">${n}</span></button>`);}
-    const more=CONFIG.gameNight.minutes.find(m=>m>gn.t&&gnCount({t:m})>0);
-    if(more)sugg.push(`<button class="pill" onclick="gnSetEdit('t',${more})">${minLabel(more)}<span class="pn">${gnCount({t:more})}</span></button>`);
-    h+=`<div class="gn-none">Nothing on the shelf fits all three.${sugg.length?` Try one of these:<div class="gn-opts">${sugg.join('')}</div>`:''}</div>`;
+    for(const [k,label] of [['w','Any weight'],['len','Any length']])
+      if(gn[k].length){const n=gnCount({[k]:[]});if(n)sugg.push(pill(false,label,n,`gnSetEdit('${k}',[])`));}
+    if(!sugg.length&&gn.w.length&&gn.len.length){const n=gnCount({w:[],len:[]});if(n)sugg.push(pill(false,'Any length and weight',n,`gnClearBoth()`));}
+    h+=`<div class="gn-none">Nothing on the shelf fits all three.${sugg.length?` Try one of these:<div class="gn-opts">${sugg.join('')}</div>`:' Tap a highlighted word above to change it.'}</div>`;
   }else{
     const g=fit[gnIdx%fit.length],n=fit.length;
     h+=`<div class="gn-feat${gnAnim?' anim':''}">
@@ -731,8 +772,8 @@ function gnResultsHTML(){
   return h;
 }
 function gnOpenEdit(k){gnEdit=gnEdit===k?null:k;renderGN();}
-function gnSetEdit(k,v){S.gn={...S.gn,[k]:v};saveState();if(k!=='w'||gnEdit!=='w')gnEdit=null;renderGN();}
-let gnAnim=false;  // animate the featured card only when it changes
+function gnSetEdit(k,v){S.gn={...S.gn,[k]:v};saveState();if(k==='p'||gnEdit!==k)gnEdit=null;renderGN();}
+function gnClearBoth(){S.gn={...S.gn,w:[],len:[]};saveState();gnEdit=null;renderGN();}
 function gnReroll(){gnIdx++;gnAnim=true;renderGN();gnAnim=false;}
 
 function renderGN(){document.getElementById('gn-body').innerHTML=gnStep?gnStepHTML():gnResultsHTML();}
