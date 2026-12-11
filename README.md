@@ -31,6 +31,10 @@ The 🌙 button in the header asks three questions, one per screen: how many pla
 
 A game fits when the head count is inside its player range, its length bucket (from its *longest* listed time) is one you picked, and its weight is one you picked. Games whose time range overlaps a picked length without landing in it show under "If you play fast" (in the full list, or when nothing fits). Answers are remembered in the browser.
 
+### Look and feel
+
+The site follows the phone or computer's light/dark setting: a dark "felt table at night" theme and a light "game café" theme. Every colour is a token in the `:root` block at the top of the `<style>` in `index.html` (dark first, then the light overrides), so a palette change happens in one place.
+
 ### Changing site behavior
 
 Thresholds (weight categories, time buckets, game night picker defaults and length buckets, compare limit) live in the `CONFIG` object at the top of the script in `index.html`.
