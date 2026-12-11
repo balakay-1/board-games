@@ -14,13 +14,12 @@
 //  Fields:
 //    name       Display name
 //    bgg        BoardGameGeek ID, the number in boardgamegeek.com/boardgame/<ID>/...
-//               Drives the box-art thumbnail and the "View on BGG" link.
-//               Use null if unknown; the card shows the emoji instead.
+//               Drives the "Open on BoardGameGeek" link (a search if null).
 //    players    "2", "2-4", etc. Min/max for the player filters are derived from this.
 //    time       Minutes, "30" or "45-90"
 //    weight     BGG complexity, 1.00 to 5.00
 //    shelf      One of the SHELVES ids below
-//    emoji      Fallback icon shown before/without box art
+//    emoji      The game's token on the site. Pick one no other game uses.
 //    mechanics  Codes from MECHANICS below
 //    moods      Codes from MOODS below
 //    blurb      2-4 sentence pitch
@@ -136,7 +135,7 @@ const GAMES = [
     time: "75-150",
     weight: 3.71,
     shelf: "epic",
-    emoji: "🤠",
+    emoji: "🐄",
     mechanics: ["ENG"],
     moods: ["epic", "euro"],
     blurb: "Drive cattle to Kansas City, improving your deck and building along the trail. Every trip you upgrade your cowboys, craftsmen, and engineers to make the next delivery more lucrative. A beautifully layered euro that unfolds more each play.",
@@ -268,7 +267,7 @@ const GAMES = [
     time: "45-90",
     weight: 3.13,
     shelf: "epic",
-    emoji: "🏰",
+    emoji: "⚓",
     mechanics: ["AC"],
     moods: ["euro"],
     blurb: "A clean, mean euro where getting in someone else's way IS the strategy. Establish trade routes, upgrade abilities, and block opponents' plans. No theme to hide behind — pure interactive strategy.",
@@ -910,7 +909,7 @@ const GAMES = [
     time: "20-30",
     weight: 1.50,
     shelf: "gate",
-    emoji: "🗺️",
+    emoji: "🧭",
     mechanics: ["PL"],
     moods: ["family"],
     blurb: "Start expeditions by playing numbered cards in ascending order — but launching an expedition that doesn't pay off costs you points. Do you commit early or wait? Knizia's most tense 2-player card game.",
@@ -1330,7 +1329,7 @@ const GAMES = [
     time: "15-20",
     weight: 1.15,
     shelf: "party",
-    emoji: "🐉",
+    emoji: "🏮",
     mechanics: ["TL"],
     moods: ["family", "party"],
     blurb: "Place path tiles and follow where they lead — stay on the board while sending others off the edge. Beautiful components, plays up to 8, finishes in 15 minutes. The perfect 'while we wait for everyone' game.",
@@ -1352,7 +1351,7 @@ const GAMES = [
     time: "20",
     weight: 1.12,
     shelf: "party",
-    emoji: "💀",
+    emoji: "💯",
     mechanics: ["CO"],
     moods: ["party"],
     blurb: "Cooperatively play number cards onto four piles — two ascending, two descending. You can barely communicate about your hand. Sounds boring. It is not boring. It is agonizing. The most tension per dollar in gaming.",

@@ -22,6 +22,7 @@ const notes = [];
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const seenName = new Map();
 const seenBgg = new Map();
+const seenEmoji = new Map();
 
 GAMES.forEach((g, idx) => {
   const who = g.name ? `"${g.name}"` : `game #${idx + 1}`;
@@ -32,7 +33,7 @@ GAMES.forEach((g, idx) => {
   }
   for (const k of Object.keys(g)) if (!known.has(k)) err(`unknown field "${k}" (typo?)`);
 
-  if (g.bgg == null) notes.push(`${who}: no BGG id yet, so no box art (set "bgg" when you know it)`);
+  if (g.bgg == null) notes.push(`${who}: no BGG id yet, so the BGG button runs a search (set "bgg" when you know it)`);
   else if (!(Number.isInteger(g.bgg) && g.bgg > 0)) err(`bgg must be a whole number or null, got ${JSON.stringify(g.bgg)}`);
 
   const pm = /^(\d+)(?:-(\d+))?$/.exec(String(g.players));
@@ -56,6 +57,10 @@ GAMES.forEach((g, idx) => {
     const k = norm(g.name);
     if (seenName.has(k)) err(`duplicate of "${seenName.get(k)}"`);
     else seenName.set(k, g.name);
+  }
+  if (g.emoji) {
+    if (seenEmoji.has(g.emoji)) notes.push(`${who}: same emoji ${g.emoji} as "${seenEmoji.get(g.emoji)}" (each token reads better unique)`);
+    else seenEmoji.set(g.emoji, g.name);
   }
   if (g.bgg) {
     if (seenBgg.has(g.bgg)) err(`same BGG id ${g.bgg} as "${seenBgg.get(g.bgg)}"`);
